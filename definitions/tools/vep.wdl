@@ -33,7 +33,7 @@ task vepTask {
   runtime {
     preemptible: 1
     maxRetries: 2
-    memory: "64GB"
+    memory: "80GB"
     bootDiskSizeGb: 30
     cpu: 4
     docker: "kaitlynkelble/vep_helper:vep_116.v1"

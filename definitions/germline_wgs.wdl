@@ -4,9 +4,6 @@ import "types.wdl"
 
 import "alignment_wgs.wdl" as aw
 import "subworkflows/germline_detect_variants.wdl" as gdv
-import "subworkflows/single_sample_sv_callers.wdl" as sssc
-import "tools/add_string_at_line.wdl" as asal
-import "tools/add_string_at_line_bgzipped.wdl" as asalb
 import "tools/bam_to_cram.wdl" as btc
 import "tools/index_cram.wdl" as ic
 import "tools/index_vcf.wdl" as iv
@@ -48,37 +45,10 @@ workflow germlineWgs {
     Array[LabelledFile] per_target_intervals
     Array[LabelledFile] summary_intervals
     Array[VepCustomAnnotation] vep_custom_annotations
-    Boolean? cnvkit_diagram
-    Boolean? cnvkit_drop_low_coverage
-    String cnvkit_method = "wgs"  # enum ["hybrid", "amplicon", "wgs"]
-    File? cnvkit_reference_cnn
-    Boolean? cnvkit_scatter_plot
-    Boolean cnvkit_heatmap = false
-    Boolean? cnvkit_male_reference
-    String? cnvkit_vcf_name
-    File? manta_call_regions
-    File? manta_call_regions_tbi
-    Boolean? manta_non_wgs
-    Boolean? manta_output_contigs
-    File? smoove_exclude_regions
-    Int merge_max_distance
-    Int merge_min_svs
-    Boolean merge_same_type
-    Boolean merge_same_strand
-    Boolean merge_estimate_sv_distance
-    Int merge_min_sv_size
-    Float? sv_filter_alt_abundance_percentage
-    Int? sv_filter_paired_count
-    Int? sv_filter_split_count
-    Float? cnv_filter_deletion_depth
-    Float? cnv_filter_duplication_depth
     Array[String]? variants_to_table_fields
     Array[String]? variants_to_table_genotype_fields
     Array[String]? vep_to_table_fields
-    Int? cnv_filter_min_size
-    File? blocklist_bedpe
     Float germline_filter_maximum_population_allele_frequency
-    String disclaimer_text = "Workflow source can be found at https://github.com/genome/analysis-workflows"
     String proband_name
   }
 
@@ -144,43 +114,6 @@ workflow germlineWgs {
     input: vcf=detectVariants.final_vcf
   }
 
-  call sssc.singleSampleSvCallers as svDetectVariants {
-    input:
-    bam=alignmentAndQc.bam,
-    bam_bai=alignmentAndQc.bam_bai,
-    reference=reference,
-    reference_fai=reference_fai,
-    reference_dict=reference_dict,
-    cnvkit_diagram=cnvkit_diagram,
-    cnvkit_drop_low_coverage=cnvkit_drop_low_coverage,
-    cnvkit_method=cnvkit_method,
-    cnvkit_reference_cnn=cnvkit_reference_cnn,
-    cnvkit_scatter_plot=cnvkit_scatter_plot,
-    cnvkit_heatmap=cnvkit_heatmap,
-    cnvkit_male_reference=cnvkit_male_reference,
-    cnvkit_vcf_name=cnvkit_vcf_name,
-    cnv_deletion_depth=cnv_filter_deletion_depth,
-    cnv_duplication_depth=cnv_filter_duplication_depth,
-    cnv_filter_min_size=cnv_filter_min_size,
-    manta_call_regions=manta_call_regions,
-    manta_non_wgs=manta_non_wgs,
-    manta_output_contigs=manta_output_contigs,
-    smoove_exclude_regions=smoove_exclude_regions,
-    merge_max_distance=merge_max_distance,
-    merge_min_svs=merge_min_svs,
-    merge_same_type=merge_same_type,
-    merge_same_strand=merge_same_strand,
-    merge_estimate_sv_distance=merge_estimate_sv_distance,
-    merge_min_sv_size=merge_min_sv_size,
-    snps_vcf=detectVariants.final_vcf,
-    snps_vcf_tbi=detectVariants.final_vcf_tbi,
-    sv_alt_abundance_percentage=sv_filter_alt_abundance_percentage,
-    sv_paired_count=sv_filter_paired_count,
-    sv_split_count=sv_filter_split_count,
-    genome_build=vep_ensembl_assembly,
-    blocklist_bedpe=blocklist_bedpe
-  }
-
   call btc.bamToCram {
     input:
     bam=alignmentAndQc.bam,
@@ -194,6 +127,8 @@ workflow germlineWgs {
   }
 
   output {
+    File bam = alignmentAndQc.bam
+    File bai = alignmentAndQc.bai
     File cram = indexCram.indexed_cram
     File crai = indexCram.indexed_cram_crai
     File mark_duplicates_metrics = alignmentAndQc.mark_duplicates_metrics
@@ -205,33 +140,7 @@ workflow germlineWgs {
     File filtered_vcf = indexFilteredVcf.indexed_vcf
     File filtered_vcf_tbi = indexFilteredVcf.indexed_vcf_tbi
     File vep_summary = detectVariants.vep_summary
-    File? cn_diagram = svDetectVariants.cn_diagram
-    File? cn_scatter_plot = svDetectVariants.cn_scatter_plot
-    File? cn_heatmap = svDetectVariants.cn_heatmap
-    File sample_antitarget_coverage = svDetectVariants.sample_antitarget_coverage
-    File sample_target_coverage = svDetectVariants.sample_target_coverage
-    File sample_bin_level_ratios = svDetectVariants.sample_bin_level_ratios
-    File sample_segmented_ratios = svDetectVariants.sample_segmented_ratios
-    File cnvkit_vcf = svDetectVariants.cnvkit_vcf
-    File cnvnator_cn_file = svDetectVariants.cnvnator_cn_file
-    File cnvnator_root = svDetectVariants.cnvnator_root
-    File cnvnator_vcf = svDetectVariants.cnvnator_vcf
-    File? manta_diploid_variants = svDetectVariants.manta_diploid_variants
-    File? manta_somatic_variants = svDetectVariants.manta_somatic_variants
-    File manta_all_candidates = svDetectVariants.manta_all_candidates
-    File manta_small_candidates = svDetectVariants.manta_small_candidates
-    File? manta_sample_only_variants = svDetectVariants.manta_sample_only_variants
-    File smoove_output_variants = svDetectVariants.smoove_output_variants
     File final_tsv = detectVariants.final_tsv
     File filtered_tsv = detectVariants.filtered_tsv
-    File cnvkit_filtered_vcf = svDetectVariants.cnvkit_filtered_vcf
-    File cnvnator_filtered_vcf = svDetectVariants.cnvnator_filtered_vcf
-    File manta_filtered_vcf = svDetectVariants.manta_filtered_vcf
-    File smoove_filtered_vcf = svDetectVariants.smoove_filtered_vcf
-    File survivor_merged_vcf = svDetectVariants.survivor_merged_vcf
-    File survivor_merged_annotated_tsv = svDetectVariants.survivor_merged_annotated_tsv
-    File bcftools_merged_vcf = svDetectVariants.bcftools_merged_vcf
-    File bcftools_merged_annotated_tsv = svDetectVariants.bcftools_merged_annotated_tsv
-    File bcftools_merged_filtered_annotated_tsv = svDetectVariants.bcftools_merged_filtered_annotated_tsv
   }
 }
